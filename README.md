@@ -1,0 +1,110 @@
+# ULTRON — Sarkastyczny Asystent Glosowy AI na GZEEK Xmini-C3 (ESP32-C3)
+
+Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **GZEEK Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
+
+**Aktualna wersja:** `v0.2.1` (`v0.2.1-ULTRON`)
+
+Projekt dziala w dwoch trybach:
+1. **Tryb `SERVER` (domyslny — pelny glos Ultrona i pamiec rozmowy):** ESP32 laczy sie po HTTPS/HTTP z lekkim serwerem Python (`server/ultron_server.py` / Docker), ktory laczy lokalny router komend (0 tokenow), **Groq API** (`whisper-large-v3-turbo` STT + `qwen/qwen3.8-27b` LLM) lub **Gemini API** oraz strumieniowy **Edge-TTS (`pl-PL-MarekNeural`)** z metalicznym filtrem glosu Ultrona, 3 osobowosciami (`ultron`, `jarvis`, `serio`), pogoda na zywo, kursami NBP, minutnikiem glosowym, zegarem NTP i trybem ciaglej dyskusji.
+2. **Tryb `DIRECT` (bez serwera):** ESP32 wysyla nagrany glos (WAV Base64) bezposrednio do **Google Gemini 2.5 Flash API** i wyswietla odpowiedzi Ultrona na ekranie HUD z syntetycznymi efektami dzwiekowymi.
+
+---
+
+## 1. Sprzet (GZEEK Xmini-C3)
+
+| Podzespol | Pinout / Adres |
+| :--- | :--- |
+| **OLED SSD1306 128x64** | I2C `0x3C`, `SDA = GPIO 3`, `SCL = GPIO 4` |
+| **Kodek ES8311** | I2C `0x18`, `MCLK = GPIO 10`, `BCLK = GPIO 8`, `WS = GPIO 6`, `DOUT = GPIO 5`, `DIN = GPIO 7` |
+| **Wzmacniacz** | NS4150 (wyciszany programowo w spoczynku) |
+| **Przycisk BOOT** | `GPIO 9` (`INPUT_PULLUP`, aktywny `LOW`) |
+
+**Flagi kompilacji (`arduino-cli`):**
+`esp32:esp32:esp32c3:CDCOnBoot=cdc,FlashFreq=40,FlashMode=dio,FlashSize=4M,PartitionScheme=min_spiffs`
+
+---
+
+## 2. Szybki start (Firmware ESP32-C3)
+
+### Krok 1: Sekrety i kompilacja
+1. Skopiuj `firmware/ultron/secrets.example.h` jako `firmware/ultron/secrets.h` i uzupelnij wlasne klucze/tokeny (lub pozostaw placeholdery i skonfiguruj je pozniej przez panel WWW).
+2. Podlacz plytke do USB i sprawdz jej port COM (np. `COM5`).
+3. W razie potrzeby zrob kopie zapasowa oryginalnego flasha plytki:
+   ```powershell
+   .\backup_flash.ps1 -Port COM5
+   ```
+4. Skompiluj i wgraj firmware na plytke:
+   ```powershell
+   .\compile_and_flash.ps1 -Port COM5
+   ```
+
+### Krok 2: Pierwsza konfiguracja Wi-Fi i test plytki
+1. Przy pierwszym starcie (jesli nie podano Wi-Fi w `secrets.h`) plytka uruchomi punkt dostepowy **`Ultron-Setup`** (`192.168.4.1`). Podaj dane swojej sieci Wi-Fi (2.4 GHz) oraz adres serwera / klucz API.
+2. **Test mikrofonu:** kliknij **3x przycisk BOOT** (tryb Echo — nagra 2.5 s i odtworzy z glosnika) lub w Monitorze Serial wpisz `mic`.
+3. **Rozmowa z Ultronem:** kliknij **1x przycisk BOOT**, powiedz pytanie (do 10 s, adaptacyjny VAD automatycznie wykrywa poczatek i koniec mowy) i poczekaj na odpowiedz glosowa oraz tekst na HUD! W trybie ciaglej dyskusji po odpowiedzi Ultron otwiera kolejne okno nasluchu (max 10 tur).
+
+---
+
+## 3. Uruchomienie serwera (`server/ultron_server.py`)
+
+### Docker (lokalnie lub na VPS)
+```bash
+cd server
+cp .env.example .env
+# Uzupelnij GROQ_API_KEY (lub GEMINI_API_KEY) oraz wygeneruj silny ULTRON_SERVER_TOKEN w .env
+docker build -t ultron-server .
+docker run -d -p 8000:8000 --env-file .env --name ultron-server ultron-server
+```
+
+### Uvicorn + opcjonalny HTTPS (ECDSA P-256, zalecane na VPS)
+ESP32-C3 z ograniczona pamiecia RAM najlepiej wspolpracuje z lekkim certyfikatem **ECDSA P-256**:
+```bash
+cd server
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+
+# Opcjonalnie: samopodpisany certyfikat ECDSA P-256 (10 lat)
+openssl ecparam -name prime256v1 -genkey -noout -out key.pem
+chmod 600 key.pem
+openssl req -new -x509 -key key.pem -out cert.pem -days 3650 -subj "/CN=ultron"
+
+# Uruchomienie z HTTPS (lub bez flag --ssl-* dla HTTP w sieci lokalnej)
+set -a && source .env && set +a
+uvicorn ultron_server:app --host 0.0.0.0 --port 8000 --ssl-keyfile key.pem --ssl-certfile cert.pem
+```
+Nastepnie otworz panel WWW plytki (`http://<IP_ESP32>/` lub `http://ultron.local/`), upewnij sie ze tryb to **`SERVER`**, i wpisz adres (`https://...`) oraz `ULTRON_SERVER_TOKEN`.
+
+---
+
+## 4. Funkcje i obsluga przycisku `BOOT` (`GPIO 9`)
+
+| Sekwencja | Dzialanie |
+| :--- | :--- |
+| **1x klik** *(w spoczynku)* | Nagrywanie pytania glosowego (do 10 s, VAD) -> wysylka do serwera / Gemini |
+| **1x klik** *(w trakcie odpowiedzi / dyskusji)* | Przewiniecie strony tekstu lub przerwanie / powrot do `IDLE` |
+| **2x klik** | Wyciszenie (`MUTE` / `UNMUTE`) |
+| **3x klik** | Lokalny test mikrofonu `ECHO` (2.5 s nagrywania -> odtworzenie) |
+| **Przytrzymanie 2-4 s** | Ekran `SYS_INFO` (IP, RSSI, heap, ES8311, tryb, klucz) |
+| **Przytrzymanie > 5 s** | Reset Wi-Fi w NVS i uruchomienie portalu `Ultron-Setup` |
+
+### Funkcje glosowe serwera (0 tokenow LLM + AI)
+- **3 osobowosci:** powiedz *„tryb ultron”*, *„tryb jarvis”* albo *„tryb serio”*.
+- **Pogoda na zywo (Open-Meteo):** *„jaka pogoda w [miescie]?”*.
+- **Kursy walut (API NBP):** `EUR`, `USD`, `CHF`, `GBP`.
+- **Minutnik glosowy:** *„ustaw minutnik na 5 minut”*, *„anuluj minutnik”* (odliczanie `MM:SS` na zoltym pasku HUD + alarm).
+- **Komendy sprzetowe:** *„glosniej”*, *„ciszej”*, *„wycisz sie”*, *„wylacz dyskusje”* / *„wlacz dyskusje”*.
+- **Zegar NTP i tryb nocny:** automatyczne przyciemnienie ekranu OLED w godzinach `23:00-05:59`.
+
+---
+
+## 5. Komendy diagnostyczne Serial (`115200` baud) oraz HTTP API
+- **Serial CLI:** `status`, `mic`, `echo`, `audio`, `ask <pytanie>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `mute`, `unmute`, `reboot`
+- **HTTP API plytki:** `GET /status`, `POST /api/config`, OTA `/update`
+
+
+---
+
+## 6. Licencja i autor
+Projekt udostepniany jest jako open-source na licencji **MIT License** ([LICENSE](LICENSE)) — mozna z niego swobodnie korzystac, modyfikowac i rozpowszechniac pod warunkiem zachowania informacji o autorze oraz tresci licencji:
+- **Autor:** `zalewskig` (`zalewskig@tlen.pl`)

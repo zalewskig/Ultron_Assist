@@ -1,0 +1,23 @@
+# Historia zmian (CHANGELOG)
+
+## [v0.2.1] (`v0.2.1-ULTRON`) — 2026-12-04
+### Dodano i zmieniono
+- **HTTPS (ECDSA P-256) dla `ultron-server`:** obsluga certyfikatu `cert.pem` / `key.pem` (`prime256v1`) w `uvicorn` (`--ssl-keyfile`/`--ssl-certfile`) oraz automatyczna migracja `http://` -> `https://` w NVS w `setup()`.
+- **Rate-limiting tokena w `ultron_server.py`:** blokada IP na `60 s` (`HTTP 429`) po `10` blednych probach autoryzacji `X-Token` w oknie `60 s`.
+- **Keepalive i CLI:** zaktualizowane `scripts/keepalive_mikrus.sh` i `.ps1` (`curl -kfsS https://127.0.0.1:${API_PORT}/health`) oraz komenda Serial `url <adres>`.
+
+## [v0.2.0] (`v0.2-ULTRON`) — 2026-12-04
+### Dodano
+- **Strumieniowy pipe TTS:** `StreamingResponse` w `server/ultron_server.py` (`edge-tts` -> `ffmpeg` -> bloki `4096 B` PCM 16 kHz mono) odbierany po `HTTP/1.0` (`http.useHTTP10(true)`).
+- **Tryb ciaglej dyskusji (`convMode`):** wieloturowa rozmowa (max 10 tur na ESP32, `ULTRON_MAX_HISTORY=8`, TTL `420 s` na serwerze), frazy konczace (`X-Ultron-End: 1`), przelacznik `conv_mode` w panelu WWW i `/api/config`.
+- **10 s okno nagrania (8-bit WAV) i adaptacyjny VAD:** jednolity bufor `recRawBuf` (`80 000` probek @ 8 kHz 8-bit = ~78 KB bez `malloc`), 150 ms kalibracja szumu tla, bufor `preRoll` `0.3 s` + 4 s czekania na glos + 1.35 s pauzy konca zdania (`+35,9 KB` wiecej wolnego heapu na ESP32-C3).
+- **3 osobowosci (`X-Ultron-Persona`, 0 tokenow):** *tryb ultron*, *tryb jarvis*, *tryb serio*.
+- **Lokalne funkcje serwera (0 tokenow):** pogoda na zywo (Open-Meteo), kursy walut NBP (`EUR`, `USD`, `CHF`, `GBP`), minutnik glosowy (`X-Ultron-Timer`), komendy glosowe (`X-Ultron-Cmd`: `vol+15`, `vol-15`, `mute`, `conv=0/1`).
+- **Zegar NTP i tryb nocny:** synchronizacja `CET-1CEST`, wyswietlanie `HH:MM` lub odliczania minutnika `MM:SS` na zoltym pasku HUD, przyciemnienie OLED w godzinach `23:00-05:59`.
+- **Diagnostyka Serial:** `[SRV]` w `callServerAsk()`, rozszerzony `status` (`Muted`, `Vol`, `Conv`), komendy `mute` / `unmute`.
+
+## [v0.1.0] (`v0.1-ULTRON`) — 2026-12-03
+### Dodano
+- Pierwsza wersja firmware dla **GZEEK Xmini-C3** (ESP32-C3, OLED SSD1306 128x64 HUD, kodek ES8311 full-duplex, bufor kolowy PCM 32 KB, Wi-Fi `WiFiManager` + `secrets.h`, panel WWW + `/api/config` + OTA).
+- Backend `server/ultron_server.py` (FastAPI + Edge-TTS + Groq/Gemini) z obsluga **Groq API** (`whisper-large-v3-turbo` + `qwen/qwen3.8-27b`) i **Edge-TTS**.
+- Skrypty `compile_and_flash.ps1`, `backup_flash.ps1` oraz `scripts/keepalive_mikrus.sh` / `.ps1`.
