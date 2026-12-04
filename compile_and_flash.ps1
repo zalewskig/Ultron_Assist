@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Kompiluje i opcjonalnie wgrywa firmware Ultron na GZEEK Xmini-C3 (ESP32-C3).
+    Kompiluje i opcjonalnie wgrywa firmware Ultron na Xmini-C3 (ESP32-C3).
     UWAGA: Port COM musi zostac podany jawnie przez -Port, aby przypadkiem nie nadpisac innej podlaczonej plytki ESP32!
 #>
 

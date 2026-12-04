@@ -5,7 +5,7 @@
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
 > **Ostatnia modyfikacja:** `2026-12-04`
 
-**Platforma docelowa:** GZEEK Xmini-C3 (ESP32-C3)
+**Platforma docelowa:** Xmini-C3 (ESP32-C3)
 
 ---
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. Sprzet: GZEEK Xmini-C3 (ESP32-C3)
+## 2. Sprzet: Xmini-C3 (ESP32-C3)
 | Podzespol | Parametry / Pinout |
 | :--- | :--- |
 | **MCU** | ESP32-C3 QFN32 (1 rdzen RISC-V 160 MHz, brak PSRAM) |
@@ -128,6 +128,6 @@
 ## 7. Changelog
 - **`v0.2.1` (`2026-12-04`):** wdrozenie HTTPS (`ECDSA P-256`), migracja `http://` -> `https://` w NVS, rate-limiting `X-Token`, komenda Serial `url <adres>`, przygotowanie zanonimizowanej bazy wiedzy i licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowe audio `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s bufor 8-bit WAV + adaptacyjny VAD, 3 osobowosci, lokalne funkcje (Open-Meteo, NBP, minutnik, komendy glosowe), zegar NTP i tryb nocny OLED.
-- **`v0.1.0` (`2026-12-03`):** baza sprzetowa GZEEK Xmini-C3 (OLED HUD + ES8311 full-duplex + NS4150), panel WWW / HTTP JSON API / OTA oraz backend FastAPI + Groq + Edge-TTS.
+- **`v0.1.0` (`2026-12-03`):** baza sprzetowa Xmini-C3 (OLED HUD + ES8311 full-duplex + NS4150), panel WWW / HTTP JSON API / OTA oraz backend FastAPI + Groq + Edge-TTS.
 
 Pelna historia zmian: [CHANGELOG.md](../CHANGELOG.md).

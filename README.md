@@ -1,11 +1,11 @@
-# ULTRON — Sarkastyczny Asystent Glosowy AI na GZEEK Xmini-C3 (ESP32-C3)
+# ULTRON — Sarkastyczny Asystent Glosowy AI na Xmini-C3 (ESP32-C3)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
 > **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
 > **Ostatnia modyfikacja:** `2026-12-04`
 
-Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **GZEEK Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
+Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
 
 Projekt dziala w dwoch trybach:
 1. **Tryb `SERVER` (domyslny — pelny glos Ultrona i pamiec rozmowy):** ESP32 laczy sie po HTTPS/HTTP z lekkim serwerem Python (`server/ultron_server.py` / Docker), ktory laczy lokalny router komend (0 tokenow), **Groq API** (`whisper-large-v3-turbo` STT + `qwen/qwen3.8-27b` LLM) lub **Gemini API** oraz strumieniowy **Edge-TTS (`pl-PL-MarekNeural`)** z metalicznym filtrem glosu Ultrona, 3 osobowosciami (`ultron`, `jarvis`, `serio`), pogoda na zywo, kursami NBP, minutnikiem glosowym, zegarem NTP i trybem ciaglej dyskusji.
@@ -13,7 +13,7 @@ Projekt dziala w dwoch trybach:
 
 ---
 
-## 1. Sprzet (GZEEK Xmini-C3)
+## 1. Sprzet (Xmini-C3)
 
 | Podzespol | Pinout / Adres |
 | :--- | :--- |
@@ -117,6 +117,6 @@ Projekt udostepniany jest jako open-source na licencji **MIT License** ([LICENSE
 ## 7. Changelog
 - **`v0.2.1` (`2026-12-04`):** obsluga HTTPS (`ECDSA P-256`) dla `ultron-server`, automatyczna migracja URL `http://` -> `https://` w NVS, rate-limiting `X-Token` (`429` po `10` blednych probach), komenda Serial `url <adres>`, publiczne wydanie na licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowy pipe TTS po `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s nagrywanie 8-bit WAV + adaptacyjny VAD, 3 osobowosci (`ultron`, `jarvis`, `serio`), pogoda Open-Meteo, kursy NBP, minutnik glosowy, zegar NTP z trybem nocnym OLED.
-- **`v0.1.0` (`2026-12-03`):** pierwsza wersja firmware dla GZEEK Xmini-C3 (OLED HUD, ES8311 full-duplex, panel WWW, OTA) oraz backendu `ultron_server.py` (Groq + Edge-TTS).
+- **`v0.1.0` (`2026-12-03`):** pierwsza wersja firmware dla Xmini-C3 (OLED HUD, ES8311 full-duplex, panel WWW, OTA) oraz backendu `ultron_server.py` (Groq + Edge-TTS).
 
 Pelna historia zmian: [CHANGELOG.md](CHANGELOG.md).

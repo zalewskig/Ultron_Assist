@@ -17,7 +17,7 @@
 #define FW_VERSION "v0.2.1-ULTRON"
 
 // ============================================================================
-// HARDWARE PROFILE: GZEEK Xmini-C3 (ESP32-C3)
+// HARDWARE PROFILE: Xmini-C3 (ESP32-C3)
 // OLED SSD1306 128x64 Yellow-Blue (Y=0..15 zolty, Y=16..63 niebieski)
 // Audio: ES8311 (I2C 0x18) + NS4150
 // Przycisk: BOOT (GPIO 9, active LOW)

@@ -23,6 +23,6 @@
 
 ## [v0.1.0] (`v0.1-ULTRON`) — 2026-12-03
 ### Dodano
-- Pierwsza wersja firmware dla **GZEEK Xmini-C3** (ESP32-C3, OLED SSD1306 128x64 HUD, kodek ES8311 full-duplex, bufor kolowy PCM 32 KB, Wi-Fi `WiFiManager` + `secrets.h`, panel WWW + `/api/config` + OTA).
+- Pierwsza wersja firmware dla **Xmini-C3** (ESP32-C3, OLED SSD1306 128x64 HUD, kodek ES8311 full-duplex, bufor kolowy PCM 32 KB, Wi-Fi `WiFiManager` + `secrets.h`, panel WWW + `/api/config` + OTA).
 - Backend `server/ultron_server.py` (FastAPI + Edge-TTS + Groq/Gemini) z obsluga **Groq API** (`whisper-large-v3-turbo` + `qwen/qwen3.8-27b`) i **Edge-TTS**.
 - Skrypty `compile_and_flash.ps1`, `backup_flash.ps1` oraz `scripts/keepalive_mikrus.sh` / `.ps1`.
