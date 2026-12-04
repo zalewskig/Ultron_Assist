@@ -1,5 +1,10 @@
 # Historia zmian (CHANGELOG)
 
+> **Projekt:** Ultron Assist (`Ultron_Assist`)  
+> **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
+> **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
+> **Ostatnia modyfikacja:** `2026-12-04`
+
 ## [v0.2.1] (`v0.2.1-ULTRON`) — 2026-12-04
 ### Dodano i zmieniono
 - **HTTPS (ECDSA P-256) dla `ultron-server`:** obsluga certyfikatu `cert.pem` / `key.pem` (`prime256v1`) w `uvicorn` (`--ssl-keyfile`/`--ssl-certfile`) oraz automatyczna migracja `http://` -> `https://` w NVS w `setup()`.

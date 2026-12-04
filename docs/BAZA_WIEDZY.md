@@ -1,6 +1,10 @@
 # Baza wiedzy projektu ULTRON
 
-**Wersja bazy:** `v0.2.1-ULTRON`  
+> **Projekt:** Ultron Assist (`Ultron_Assist`)  
+> **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
+> **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
+> **Ostatnia modyfikacja:** `2026-12-04`
+
 **Platforma docelowa:** GZEEK Xmini-C3 (ESP32-C3)
 
 ---
@@ -118,3 +122,12 @@
   - Zajete: `GPIO 3, 4` (I2C OLED + ES8311), `GPIO 5, 6, 7, 8, 10` (I2S audio), `GPIO 9` (`BOOT`), `GPIO 18, 19` (USB-JTAG/CDC).
   - Wolne kandydaty do sprawdzenia na fizycznej plytce: **`GPIO 0`, `GPIO 1`, `GPIO 20`, `GPIO 21`**.
 - **Zachowanie LED:** `IDLE` (powolny czerwony oddech), `LISTENING` (cyjan/niebieski pulsujacy z `liveRms`), `THINKING` (pomaranczowo-czerwone pulsowanie), `SPEAKING` (zywa czerwien z `speakPulse`), `MUTE` (wygaszona lub fiolet), `ERROR` (migniecie ostrzegawcze).
+
+---
+
+## 7. Changelog
+- **`v0.2.1` (`2026-12-04`):** wdrozenie HTTPS (`ECDSA P-256`), migracja `http://` -> `https://` w NVS, rate-limiting `X-Token`, komenda Serial `url <adres>`, przygotowanie zanonimizowanej bazy wiedzy i licencji MIT.
+- **`v0.2.0` (`2026-12-04`):** strumieniowe audio `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s bufor 8-bit WAV + adaptacyjny VAD, 3 osobowosci, lokalne funkcje (Open-Meteo, NBP, minutnik, komendy glosowe), zegar NTP i tryb nocny OLED.
+- **`v0.1.0` (`2026-12-03`):** baza sprzetowa GZEEK Xmini-C3 (OLED HUD + ES8311 full-duplex + NS4150), panel WWW / HTTP JSON API / OTA oraz backend FastAPI + Groq + Edge-TTS.
+
+Pelna historia zmian: [CHANGELOG.md](../CHANGELOG.md).
