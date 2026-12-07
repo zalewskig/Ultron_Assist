@@ -1,9 +1,17 @@
 # Historia zmian (CHANGELOG)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
+> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-04`
+> **Ostatnia modyfikacja:** `2026-12-07`
+
+## [v0.2.2] (`v0.2.2-ULTRON`) — 2026-12-07
+### Dodano i zmieniono
+- **Przelaczanie tozsamosci (`ultron` / `jarvis` / `serio`) z poziomu przycisku, panelu WWW i Serial CLI:**
+  - **4x klik `BOOT`:** cykliczne przelaczanie `ULTRON` -> `JARVIS` -> `SERIO` -> `ULTRON` z zapisem w NVS, krotkim komunikatem na OLED (`TOZSAMOSC:`) oraz sygnalem dzwiekowym (`3x klik` pozostaje dla `ECHO`).
+  - **Panel WWW i HTTP API:** aktualna tozsamosc w pasku statusu, szybkie przyciski `ULTRON` / `JARVIS` / `SERIO`, pole `<select name='persona'>` w formularzu NVS oraz pole `persona` w `GET /status` i `POST /api/config`.
+  - **HUD OLED i Serial CLI:** zolty pasek pokazuje nazwe aktywnej tozsamosci (`ULTRON` / `JARVIS` / `SERIO`), `status` raportuje `Persona=...`, a nowa komenda `persona <ultron|jarvis|serio>` zapisuje wybor w NVS.
+  - **Synchronizacja ESP32 <-> `ultron_server.py`:** firmware wysyla naglowek `X-Ultron-Persona`, a serwer `v0.2.2` stosuje go (czyszczac historie przy zmianie osobowosci), zachowujac tez obsluge komend glosowych.
 
 ## [v0.2.1] (`v0.2.1-ULTRON`) — 2026-12-04
 ### Dodano i zmieniono

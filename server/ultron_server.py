@@ -138,7 +138,7 @@ _persona = "ultron"
 _auth_failures: dict[str, list[float]] = {}
 _auth_blocked_until: dict[str, float] = {}
 
-app = FastAPI(title="Ultron AI Server", version="0.2.1")
+app = FastAPI(title="Ultron AI Server", version="0.2.2")
 
 
 def to_ascii_header(text: str) -> str:
@@ -610,7 +610,7 @@ async def process_text_intent(user_text: str) -> tuple[str, bool, str, Optional[
 async def health():
     info = {
         "status": "ok",
-        "version": "0.2.1",
+        "version": "0.2.2",
         "provider": ACTIVE_PROVIDER,
         "persona": _persona,
         "model": GROQ_LLM_MODEL if ACTIVE_PROVIDER == "groq" else GEMINI_MODEL,
@@ -622,8 +622,18 @@ async def health():
 
 
 @app.post("/ask")
-async def ask(request: Request, x_token: Optional[str] = Header(default=None)):
+async def ask(
+    request: Request,
+    x_token: Optional[str] = Header(default=None),
+    x_ultron_persona: Optional[str] = Header(default=None, alias="X-Ultron-Persona"),
+):
     verify_token(x_token, request)
+    global _persona
+    if x_ultron_persona:
+        req_p = x_ultron_persona.strip().lower()
+        if req_p in PROMPTS and req_p != _persona:
+            _persona = req_p
+            _history.clear()
     content_type = (request.headers.get("content-type") or "").lower()
 
     reply_text = ""

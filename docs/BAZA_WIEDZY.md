@@ -1,9 +1,9 @@
 # Baza wiedzy projektu ULTRON
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
+> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-04`
+> **Ostatnia modyfikacja:** `2026-12-07`
 
 **Platforma docelowa:** Xmini-C3 (ESP32-C3)
 
@@ -13,7 +13,7 @@
 - **Rola:** sarkastyczny, uszczypliwy, lekko zlosliwy i ironiczny asystent glosowy AI w stylu Jarvis / Ultron.
 - **Jezyk i styl:** zawsze po polsku, bez formatowania Markdown (pod OLED i TTS), krotkie i tresciwe odpowiedzi — merytorycznie pomocny, ale z przekasem wobec czlowieka.
 - **HUD OLED 128x64 (Yellow-Blue):**
-  - Zolty pasek (`Y=0..15`): nazwa `ULTRON`, badge stanu (`IDLE`, `REC`, `THINK`, `SPEAK`, `ECHO`, `INFO`, `ERR`), tryb (`DIR`/`SRV`), zegar `HH:MM` lub minutnik `MM:SS`, flaga `M` (mute), kontrolka Wi-Fi.
+  - Zolty pasek (`Y=0..15`): nazwa aktywnej tozsamosci (`ULTRON` / `JARVIS` / `SERIO`), badge stanu (`IDLE`, `REC`, `THINK`, `SPEAK`, `ECHO`, `INFO`, `ERR`), tryb (`DIR`/`SRV`), zegar `HH:MM` lub minutnik `MM:SS`, flaga `M` (mute), kontrolka Wi-Fi.
   - Niebieski obszar (`Y=16..63`): obracajacy sie rdzen (Arc Reactor / Ultron Core), 16-slupkowy oscyloskop RMS w czasie nagrywania, animacja obliczen w `THINKING` oraz stronicowana odpowiedz tekstowa (ASCII bez polskich ogonkow dla fontu U8g2).
 
 ---
@@ -35,16 +35,17 @@
 - **Zegar NTP i tryb nocny:** po polaczeniu Wi-Fi `configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", ...)` synchronizuje czas; na zoltym pasku HUD w `ST_IDLE` wyswietla `HH:MM` (lub odliczanie minutnika `MM:SS` gdy aktywny), a w godzinach `23:00-05:59` przyciemnia OLED do kontrastu `15`.
 
 ### Zdalne sterowanie (Panel WWW, PowerShell / HTTP API, Serial CLI)
-- **Panel WWW (`http://<IP_ESP32>/` lub `http://ultron.local`):** zawiera testowe zapytania tekstowe, Echo, Mute, Restart oraz pelna konfiguracje NVS (tryb AI, tryb dyskusji `conv_mode`, klucze/URL serwera, glosnosc `0-100%`, gain mikrofonu `1-4x`, **Wi-Fi SSID / haslo** i opcjonalny restart po zapisie).
+- **Panel WWW (`http://<IP_ESP32>/` lub `http://ultron.local`):** zawiera testowe zapytania tekstowe, szybkie przyciski zmiany tozsamosci (`ULTRON`, `JARVIS`, `SERIO`), Echo, Mute, Restart oraz pelna konfiguracje NVS (tryb AI, osobowosc `persona`, tryb dyskusji `conv_mode`, klucze/URL serwera, glosnosc `0-100%`, gain mikrofonu `1-4x`, **Wi-Fi SSID / haslo** i opcjonalny restart po zapisie).
 - **HTTP JSON API (dla PowerShell / skryptow):**
-  - `GET /status` — zwraca JSON ze stanem, trybem, `conv_mode`, glosnoscia, `ssid`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
-  - `POST /api/config` — przyjmuje parametry formularza (`volume`, `mic_gain`, `mode`, `conv_mode`, `wifi_ssid`, `wifi_pass`, `reboot=1`) i zwraca JSON `{"ok":true,...}`:
+  - `GET /status` — zwraca JSON ze stanem, trybem, `persona`, `conv_mode`, glosnoscia, `ssid`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
+  - `POST /api/config` — przyjmuje parametry formularza (`volume`, `mic_gain`, `mode`, `persona`, `conv_mode`, `wifi_ssid`, `wifi_pass`, `reboot=1`) i zwraca JSON `{"ok":true,...}`:
     ```powershell
     Invoke-RestMethod http://<IP_ESP32>/status
-    Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ volume = 75; conv_mode = 1 }
+    Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ volume = 75; conv_mode = 1; persona = "jarvis" }
     Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ wifi_ssid = "NOWA_SIEC"; wifi_pass = "HASLO"; reboot = "1" }
     ```
-- **Serial CLI (`115200` baud):** `status | mic | echo | audio | ask <tekst> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | mute | unmute | reboot`.
+- **Serial CLI (`115200` baud):** `status | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | mute | unmute | reboot`.
+- **Przycisk `BOOT` (`GPIO 9`):** `1x` rozmowa / przewiniecie strony, `2x` `MUTE`/`UNMUTE`, `3x` `ECHO`, `4x` cykliczna zmiana tozsamosci (`ULTRON` -> `JARVIS` -> `SERIO`).
 
 ### Nagrywanie, adaptacyjny VAD i tryb dyskusji (`v0.2-ULTRON`)
 - ESP32-C3 nie wspiera lokalnego silnika **ESP-SR / WakeNet** (wymaga ESP32-S3 i instrukcji wektorowych/PSRAM).
@@ -126,6 +127,7 @@
 ---
 
 ## 7. Changelog
+- **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) przez 4x klik `BOOT`, panel WWW (`/action`, `/save`), `/api/config`, Serial `persona <...>` i synchronizacja `X-Ultron-Persona` na serwerze oraz OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** wdrozenie HTTPS (`ECDSA P-256`), migracja `http://` -> `https://` w NVS, rate-limiting `X-Token`, komenda Serial `url <adres>`, przygotowanie zanonimizowanej bazy wiedzy i licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowe audio `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s bufor 8-bit WAV + adaptacyjny VAD, 3 osobowosci, lokalne funkcje (Open-Meteo, NBP, minutnik, komendy glosowe), zegar NTP i tryb nocny OLED.
 - **`v0.1.0` (`2026-12-03`):** baza sprzetowa Xmini-C3 (OLED HUD + ES8311 full-duplex + NS4150), panel WWW / HTTP JSON API / OTA oraz backend FastAPI + Groq + Edge-TTS.

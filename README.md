@@ -1,9 +1,9 @@
 # ULTRON — Sarkastyczny Asystent Glosowy AI na Xmini-C3 (ESP32-C3)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.1` (`v0.2.1-ULTRON`)  
+> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-04`
+> **Ostatnia modyfikacja:** `2026-12-07`
 
 Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
 
@@ -88,11 +88,12 @@ Nastepnie otworz panel WWW plytki (`http://<IP_ESP32>/` lub `http://ultron.local
 | **1x klik** *(w trakcie odpowiedzi / dyskusji)* | Przewiniecie strony tekstu lub przerwanie / powrot do `IDLE` |
 | **2x klik** | Wyciszenie (`MUTE` / `UNMUTE`) |
 | **3x klik** | Lokalny test mikrofonu `ECHO` (2.5 s nagrywania -> odtworzenie) |
+| **4x klik** | Cykliczna zmiana tozsamosci (`ULTRON` -> `JARVIS` -> `SERIO`, zapis w NVS) |
 | **Przytrzymanie 2-4 s** | Ekran `SYS_INFO` (IP, RSSI, heap, ES8311, tryb, klucz) |
 | **Przytrzymanie > 5 s** | Reset Wi-Fi w NVS i uruchomienie portalu `Ultron-Setup` |
 
 ### Funkcje glosowe serwera (0 tokenow LLM + AI)
-- **3 osobowosci:** powiedz *„tryb ultron”*, *„tryb jarvis”* albo *„tryb serio”*.
+- **3 osobowosci:** powiedz *„tryb ultron”*, *„tryb jarvis”* albo *„tryb serio”* (lub przelaczaj 4x klik / panelem WWW / Serialem).
 - **Pogoda na zywo (Open-Meteo):** *„jaka pogoda w [miescie]?”*.
 - **Kursy walut (API NBP):** `EUR`, `USD`, `CHF`, `GBP`.
 - **Minutnik glosowy:** *„ustaw minutnik na 5 minut”*, *„anuluj minutnik”* (odliczanie `MM:SS` na zoltym pasku HUD + alarm).
@@ -102,8 +103,8 @@ Nastepnie otworz panel WWW plytki (`http://<IP_ESP32>/` lub `http://ultron.local
 ---
 
 ## 5. Komendy diagnostyczne Serial (`115200` baud) oraz HTTP API
-- **Serial CLI:** `status`, `mic`, `echo`, `audio`, `ask <pytanie>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `mute`, `unmute`, `reboot`
-- **HTTP API plytki:** `GET /status`, `POST /api/config`, OTA `/update`
+- **Serial CLI:** `status`, `mic`, `echo`, `audio`, `ask <pytanie>`, `persona <ultron|jarvis|serio>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `mute`, `unmute`, `reboot`
+- **HTTP API plytki:** `GET /status`, `POST /api/config` (`persona`, `mode`, `volume`, `conv_mode`, ...), OTA `/update`
 
 
 ---
@@ -115,6 +116,7 @@ Projekt udostepniany jest jako open-source na licencji **MIT License** ([LICENSE
 ---
 
 ## 7. Changelog
+- **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) z poziomu 4x klik `BOOT`, szybkich przyciskow i formularza w panelu WWW, `/api/config`, Serial `persona <...>` oraz synchronizacja naglowka `X-Ultron-Persona` na serwerze i OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** obsluga HTTPS (`ECDSA P-256`) dla `ultron-server`, automatyczna migracja URL `http://` -> `https://` w NVS, rate-limiting `X-Token` (`429` po `10` blednych probach), komenda Serial `url <adres>`, publiczne wydanie na licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowy pipe TTS po `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s nagrywanie 8-bit WAV + adaptacyjny VAD, 3 osobowosci (`ultron`, `jarvis`, `serio`), pogoda Open-Meteo, kursy NBP, minutnik glosowy, zegar NTP z trybem nocnym OLED.
 - **`v0.1.0` (`2026-12-03`):** pierwsza wersja firmware dla Xmini-C3 (OLED HUD, ES8311 full-duplex, panel WWW, OTA) oraz backendu `ultron_server.py` (Groq + Edge-TTS).

@@ -14,7 +14,7 @@
 #include "esp_system.h"
 #include "ultron_types.h"
 
-#define FW_VERSION "v0.2.1-ULTRON"
+#define FW_VERSION "v0.2.2-ULTRON"
 
 // ============================================================================
 // HARDWARE PROFILE: Xmini-C3 (ESP32-C3)
@@ -337,10 +337,20 @@ const char* stateLabel(UltronState st) {
   return "?";
 }
 
+bool isValidPersona(const String& p) {
+  return (p == "ultron" || p == "jarvis" || p == "serio");
+}
+
+const char* personaLabel(const String& p) {
+  if (p == "jarvis") return "JARVIS";
+  if (p == "serio")  return "SERIO";
+  return "ULTRON";
+}
+
 void drawHudTopBar() {
   u8g2.setFont(u8g2_font_5x8_tf);
   u8g2.setCursor(2, 10);
-  u8g2.print("ULTRON");
+  u8g2.print(personaLabel(activePersona));
 
   const char* lbl = stateLabel(currentState);
   int w = strlen(lbl) * 5 + 6;
@@ -705,6 +715,29 @@ void playUltronWake() {
   if (isMuted) return;
   playSweep(320, 760, 75);
   silenceI2S();
+}
+
+void setPersona(const String& p, bool persist, bool announce) {
+  String np = p;
+  np.trim();
+  np.toLowerCase();
+  if (!isValidPersona(np)) return;
+  activePersona = np;
+  if (persist) prefs.putString("persona", activePersona);
+  if (announce) {
+    showStatusText("TOZSAMOSC:", personaLabel(activePersona), persist ? "Zapisano w NVS" : "");
+    if (!isMuted) playUltronWake();
+    delay(700);
+    drawScreen();
+  }
+}
+
+void cyclePersona() {
+  String next = "ultron";
+  if (activePersona == "ultron") next = "jarvis";
+  else if (activePersona == "jarvis") next = "serio";
+  setPersona(next, true, true);
+  Serial.printf("[PERSONA] Przelaczono (4x klik): %s\n", activePersona.c_str());
 }
 
 void playUltronThink() {
@@ -1217,6 +1250,7 @@ bool callServerAsk(bool withAudio, const String& textPrompt, String& replyOut, b
     http.begin(plainClient, endpoint);
   }
   http.addHeader("X-Token", serverToken);
+  http.addHeader("X-Ultron-Persona", activePersona);
 
   int httpCode = -1;
   if (withAudio) {
@@ -1245,7 +1279,12 @@ bool callServerAsk(bool withAudio, const String& textPrompt, String& replyOut, b
   String srvCmd = http.header("X-Ultron-Cmd");
   String srvTimer = http.header("X-Ultron-Timer");
   String srvPersona = http.header("X-Ultron-Persona");
-  if (srvPersona.length() > 0) activePersona = srvPersona;
+  srvPersona.trim();
+  srvPersona.toLowerCase();
+  if (isValidPersona(srvPersona) && srvPersona != activePersona) {
+    activePersona = srvPersona;
+    prefs.putString("persona", activePersona);
+  }
 
   buildReplyPages(replyOut);
   setState(ST_SPEAKING);
@@ -1512,6 +1551,7 @@ void handleRoot() {
   html += "</style></head><body>";
   html += "<h1>ULTRON // " + String(FW_VERSION) + "</h1>";
   html += "<div class='card'><b>Stan:</b> " + String(stateLabel(currentState)) +
+          " | <b>Osobowosc:</b> " + String(personaLabel(activePersona)) +
           " | <b>Tryb:</b> " + opMode +
           " | <b>ES8311:</b> " + String(es8311_ok ? "OK" : "BLAD") +
           " | <b>MUTE:</b> " + String(isMuted ? "TAK" : "NIE") +
@@ -1521,6 +1561,9 @@ void handleRoot() {
   html += "<form method='POST' action='/ask_web'><input name='q' placeholder='Napisz cos do Ultrona...' required>";
   html += "<button type='submit'>Wyslij do Ultrona</button></form>";
   html += "<div class='row'>";
+  html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='persona'><input type='hidden' name='value' value='ultron'><button type='submit'" + String(activePersona == "ultron" ? " style='background:#00b4d8'" : " style='background:#2b4c7e'") + ">ULTRON</button></form>";
+  html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='persona'><input type='hidden' name='value' value='jarvis'><button type='submit'" + String(activePersona == "jarvis" ? " style='background:#00b4d8'" : " style='background:#2b4c7e'") + ">JARVIS</button></form>";
+  html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='persona'><input type='hidden' name='value' value='serio'><button type='submit'" + String(activePersona == "serio" ? " style='background:#00b4d8'" : " style='background:#2b4c7e'") + ">SERIO</button></form>";
   html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='echo'><button type='submit'>Test Echo (2.5s)</button></form>";
   html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='mute'><button type='submit'>" + String(isMuted ? "Odmutuj" : "Wycisz") + "</button></form>";
   html += "<form method='POST' action='/action'><input type='hidden' name='cmd' value='reboot'><button class='warn' type='submit'>Restart</button></form>";
@@ -1540,6 +1583,9 @@ void handleRoot() {
   html += "<div class='card'><b>Konfiguracja (NVS):</b><form method='POST' action='/save'>";
   html += "<label>Tryb AI</label><select name='mode'><option value='direct'" + String(opMode == "direct" ? " selected" : "") + ">DIRECT (Gemini API - bez serwera)</option>";
   html += "<option value='server'" + String(opMode == "server" ? " selected" : "") + ">SERVER (ultron-server - z glosem Edge-TTS)</option></select>";
+  html += "<label>Osobowosc (tryb SERVER)</label><select name='persona'><option value='ultron'" + String(activePersona == "ultron" ? " selected" : "") + ">ULTRON (sarkastyczny)</option>";
+  html += "<option value='jarvis'" + String(activePersona == "jarvis" ? " selected" : "") + ">JARVIS (uprzejmy lokaj)</option>";
+  html += "<option value='serio'" + String(activePersona == "serio" ? " selected" : "") + ">SERIO (rzeczowy asystent)</option></select>";
   html += "<label>Tryb dyskusji (ciagla rozmowa po odpowiedzi)</label><select name='conv_mode'><option value='1'" + String(convMode ? " selected" : "") + ">Wlaczony (czeka na kolejne zdanie)</option>";
   html += "<option value='0'" + String(!convMode ? " selected" : "") + ">Wylaczony (1 pytanie na klik BOOT)</option></select>";
   html += "<label>Gemini API Key (zostaw puste, aby nie zmieniac; obecny: " + String(geminiApiKey.startsWith("CHANGE_ME") ? "BRAK" : "USTAWIONY") + ")</label>";
@@ -1567,6 +1613,9 @@ bool applyConfigFromArgs() {
       opMode = m;
       prefs.putString("mode", opMode);
     }
+  }
+  if (server.hasArg("persona")) {
+    setPersona(server.arg("persona"), true, false);
   }
   if (server.hasArg("gemini_key") && server.arg("gemini_key").length() > 8) {
     geminiApiKey = server.arg("gemini_key");
@@ -1630,6 +1679,7 @@ void handleApiConfig() {
   doc["volume"] = currentVolumePercent;
   doc["mic_gain"] = micGain;
   doc["mode"] = opMode;
+  doc["persona"] = activePersona;
   doc["conv_mode"] = convMode;
   doc["ssid"] = prefs.getString("ssid", DEFAULT_WIFI_SSID);
   doc["ip"] = WiFi.localIP().toString();
@@ -1659,6 +1709,8 @@ void handleActionWeb() {
     isMuted = !isMuted;
     prefs.putBool("muted", isMuted);
     if (isMuted) dacPowerDown();
+  } else if (cmd == "persona") {
+    setPersona(server.arg("value"), true, true);
   } else if (cmd == "echo") {
     server.sendHeader("Location", "/");
     server.send(303, "text/plain", "Echo");
@@ -1679,6 +1731,7 @@ void handleStatusJson() {
   doc["version"] = FW_VERSION;
   doc["state"] = stateLabel(currentState);
   doc["mode"] = opMode;
+  doc["persona"] = activePersona;
   doc["es8311"] = es8311_ok;
   doc["muted"] = isMuted;
   doc["conv_mode"] = convMode;
@@ -1796,8 +1849,8 @@ void handleSerialCommands() {
   if (cmd.length() == 0) return;
 
   if (cmd == "status") {
-    Serial.printf("[STATUS] FW=%s, Mode=%s, WiFi=%s, IP=%s, RSSI=%d, ES8311=%s, Muted=%d, Vol=%d, Conv=%d, Heap=%u\n",
-      FW_VERSION, opMode.c_str(),
+    Serial.printf("[STATUS] FW=%s, Mode=%s, Persona=%s, WiFi=%s, IP=%s, RSSI=%d, ES8311=%s, Muted=%d, Vol=%d, Conv=%d, Heap=%u\n",
+      FW_VERSION, opMode.c_str(), activePersona.c_str(),
       WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
       WiFi.localIP().toString().c_str(), WiFi.RSSI(),
       es8311_ok ? "OK" : "ERR", isMuted ? 1 : 0, currentVolumePercent, convMode ? 1 : 0, (unsigned)ESP.getFreeHeap());
@@ -1842,6 +1895,16 @@ void handleSerialCommands() {
   } else if (cmd.startsWith("vol ")) {
     setVolumePercent(cmd.substring(4).toInt(), true);
     Serial.printf("[VOL] Glosnosc=%d%%\n", currentVolumePercent);
+  } else if (cmd.startsWith("persona ")) {
+    String np = cmd.substring(8);
+    np.trim();
+    np.toLowerCase();
+    if (isValidPersona(np)) {
+      setPersona(np, true, true);
+      Serial.printf("[PERSONA] Ustawiono: %s\n", activePersona.c_str());
+    } else {
+      Serial.println("[CLI] Uzycie: persona <ultron|jarvis|serio>");
+    }
   } else if (cmd.startsWith("wifi ")) {
     String rest = cmd.substring(5);
     rest.trim();
@@ -1925,8 +1988,10 @@ void handleButton() {
       if (isMuted) dacPowerDown();
       else playUltronWake();
       drawScreen();
-    } else if (clicks >= 3) {
+    } else if (clicks == 3) {
       runEchoTest();
+    } else if (clicks >= 4) {
+      cyclePersona();
     }
   }
 }
@@ -1959,6 +2024,10 @@ void setup() {
   otaToken = prefs.getString("ota_token", DEFAULT_OTA_TOKEN);
   isMuted = prefs.getBool("muted", false);
   convMode = prefs.getBool("conv_mode", true);
+  String savedP = prefs.getString("persona", "ultron");
+  savedP.trim();
+  savedP.toLowerCase();
+  if (isValidPersona(savedP)) activePersona = savedP;
   micGain = constrain(prefs.getInt("mic_gain", 2), 1, 4);
   setVolumePercent(prefs.getInt("volume", 65), false);
 
