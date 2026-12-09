@@ -1,9 +1,9 @@
 # ULTRON — Sarkastyczny Asystent Glosowy AI na Xmini-C3 (ESP32-C3)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
+> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-07`
+> **Ostatnia modyfikacja:** `2026-12-09`
 
 Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
 
@@ -42,7 +42,7 @@ Projekt dziala w dwoch trybach:
    ```
 
 ### Krok 2: Pierwsza konfiguracja Wi-Fi i test plytki
-1. Przy pierwszym starcie (jesli nie podano Wi-Fi w `secrets.h`) plytka uruchomi punkt dostepowy **`Ultron-Setup`** (`192.168.4.1`). Podaj dane swojej sieci Wi-Fi (2.4 GHz) oraz adres serwera / klucz API.
+1. Przy pierwszym starcie (jesli nie podano Wi-Fi w `secrets.h`) plytka uruchomi punkt dostepowy **`Ultron-Setup`** (`192.168.4.1`). Podaj dane glownej sieci Wi-Fi (2.4 GHz, kanaly 1-13 PL), opcjonalnie drugiej sieci zapasowej (`Wi-Fi 2`) oraz adres serwera / klucz API.
 2. **Test mikrofonu:** kliknij **3x przycisk BOOT** (tryb Echo — nagra 2.5 s i odtworzy z glosnika) lub w Monitorze Serial wpisz `mic`.
 3. **Rozmowa z Ultronem:** kliknij **1x przycisk BOOT**, powiedz pytanie (do 10 s, adaptacyjny VAD automatycznie wykrywa poczatek i koniec mowy) i poczekaj na odpowiedz glosowa oraz tekst na HUD! W trybie ciaglej dyskusji po odpowiedzi Ultron otwiera kolejne okno nasluchu (max 10 tur).
 
@@ -103,8 +103,8 @@ Nastepnie otworz panel WWW plytki (`http://<IP_ESP32>/` lub `http://ultron.local
 ---
 
 ## 5. Komendy diagnostyczne Serial (`115200` baud) oraz HTTP API
-- **Serial CLI:** `status`, `mic`, `echo`, `audio`, `ask <pytanie>`, `persona <ultron|jarvis|serio>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `mute`, `unmute`, `reboot`
-- **HTTP API plytki:** `GET /status`, `POST /api/config` (`persona`, `mode`, `volume`, `conv_mode`, ...), OTA `/update`
+- **Serial CLI:** `status`, `scan`, `mic`, `echo`, `audio`, `ask <pytanie>`, `persona <ultron|jarvis|serio>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `wifi2 <ssid> <haslo>|clear`, `mute`, `unmute`, `reboot`
+- **HTTP API plytki:** `GET /status` (`ssid`, `ssid2`, `channel`, `last_wifi_reason`, ...), `POST /api/config` (`persona`, `mode`, `volume`, `conv_mode`, `wifi_ssid`, `wifi_ssid2`, ...), OTA `/update`
 
 
 ---
@@ -116,6 +116,7 @@ Projekt udostepniany jest jako open-source na licencji **MIT License** ([LICENSE
 ---
 
 ## 7. Changelog
+- **`v0.2.3` (`2026-12-09`):** odblokowanie kanalow Wi-Fi **1-13 (`PL`)**, automatyczny reconnect w tle co `12 s`, eskalacja mocy TX (`11 dBm -> 15 dBm`), obsluga dwoch sieci Wi-Fi (`wifi_ssid` / `wifi_ssid2`, `secrets.h`, `Ultron-Setup`, `wifi2`, `scan`) oraz diagnostyka `onWiFiEvent` (`channel`, `last_wifi_reason`).
 - **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) z poziomu 4x klik `BOOT`, szybkich przyciskow i formularza w panelu WWW, `/api/config`, Serial `persona <...>` oraz synchronizacja naglowka `X-Ultron-Persona` na serwerze i OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** obsluga HTTPS (`ECDSA P-256`) dla `ultron-server`, automatyczna migracja URL `http://` -> `https://` w NVS, rate-limiting `X-Token` (`429` po `10` blednych probach), komenda Serial `url <adres>`, publiczne wydanie na licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowy pipe TTS po `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s nagrywanie 8-bit WAV + adaptacyjny VAD, 3 osobowosci (`ultron`, `jarvis`, `serio`), pogoda Open-Meteo, kursy NBP, minutnik glosowy, zegar NTP z trybem nocnym OLED.

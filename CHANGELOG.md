@@ -1,9 +1,17 @@
 # Historia zmian (CHANGELOG)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
+> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-07`
+> **Ostatnia modyfikacja:** `2026-12-09`
+
+## [v0.2.3] (`v0.2.3-ULTRON`) — 2026-12-09
+### Dodano i zmieniono
+- **Niezawodne Wi-Fi (kanaly 1-13 PL, reconnect w tle, eskalacja TX, 2 sieci):**
+  - Odblokowano kanaly **1-13 (`PL`)** przez `esp_wifi_set_country_code("PL", false)` oraz pelne skanowanie `WIFI_ALL_CHANNEL_SCAN`.
+  - Dodano `maintainWifiInLoop()` w `loop()`: automatyczne ponawianie polaczenia co `12 s` z naprzemiennym sprawdzaniem `Wi-Fi 1` i `Wi-Fi 2` oraz eskalacja mocy nadawczej `11 dBm -> 15 dBm` (+ automatyczny start NTP i panelu WWW po odzyskaniu polaczenia).
+  - Dodano obsluge drugiej sieci Wi-Fi (`DEFAULT_WIFI_SSID2` / `DEFAULT_WIFI_PASS2`, NVS `ssid2` / `pass2`): wybor silniejszej sieci przy starcie, pola w panelu WWW `/save`, `Ultron-Setup` i `/api/config` (`wifi_ssid2`, `wifi_pass2`) oraz komendy Serial `wifi2 <ssid> <haslo>` / `wifi2 clear` i `scan`.
+  - Dodano diagnostyke `onWiFiEvent()` (`lastWifiReason`, `lastWifiChannel`) prezentowana na OLED `SYS_INFO`, w `/status` (`channel`, `last_wifi_reason`) oraz `status` w Serialu.
 
 ## [v0.2.2] (`v0.2.2-ULTRON`) — 2026-12-07
 ### Dodano i zmieniono

@@ -1,9 +1,9 @@
 # Baza wiedzy projektu ULTRON
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.2` (`v0.2.2-ULTRON`)  
+> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-07`
+> **Ostatnia modyfikacja:** `2026-12-09`
 
 **Platforma docelowa:** Xmini-C3 (ESP32-C3)
 
@@ -29,22 +29,22 @@
 | **Przycisk BOOT** | `GPIO 9` (`INPUT_PULLUP`, aktywny `LOW`) |
 
 ### Wi-Fi i stabilnosc audio (ESP32-C3)
-- **Domyslne Wi-Fi z `secrets.h`:** jesli NVS nie ma zapisanej sieci, firmware laczy sie z `DEFAULT_WIFI_SSID` / `DEFAULT_WIFI_PASS`. Przytrzymanie `BOOT` > 5 s (lub przy starcie) ustawia flage NVS `force_portal` i wymusza uruchomienie portalu `Ultron-Setup` (`192.168.4.1`).
-- **Stabilnosc radia Wi-Fi:** w `setup()` ustawiono `WiFi.setSleep(false)` (brak usypiania modemu TCP) oraz `WiFi.setTxPower(WIFI_POWER_8_5dBm)` (eliminuje problemy z zasilaniem/RF na ESP32-C3); w razie bledu polaczenia wykonywane jest czyste `WiFi.disconnect(false)` + skan pasma 2.4 GHz z logiem w Serialu.
+- **Obsluga 2 sieci Wi-Fi (`secrets.h` + NVS):** firmware obsluguje dwa zestawy danych Wi-Fi (`ssid`/`pass` oraz `ssid2`/`pass2`, np. siec domowa 2.4 GHz + hotspot telefonu). Przy starcie wybiera silniejsza widoczna siec, a przytrzymanie `BOOT` > 5 s czysci obie sieci i wymusza portal `Ultron-Setup` (`192.168.4.1`).
+- **Kanaly 1-13 (`PL`), auto-reconnect i eskalacja TX:** `configureWifiRadio()` ustawia `esp_wifi_set_country_code("PL", false)` (odblokowuje kanaly 12-13), `WIFI_ALL_CHANNEL_SCAN`, `WiFi.setSleep(false)` oraz moc `11 dBm` (przy kolejnej probie w `maintainWifiInLoop()` eskaluje do `15 dBm`). W razie braku polaczenia `loop()` ponawia proby co `12 s`, naprzemiennie probujac obu zapisanych sieci, a `onWiFiEvent()` rejestruje kanal oraz kod `reason`.
 - **Plynne strumieniowanie PCM (32 KB bufor kolowy + HTTP/1.0):** `callServerAsk()` uzywa `http.useHTTP10(true)` dla odbioru surowego strumienia PCM z `StreamingResponse` bez chunked-encoding, odswieza ekran OLED tylko raz przed startem mowy (bez blokowania I2C i `server.handleClient()` w trakcie I2S), wysyla nagranie 8-bit WAV z jednolitego bufora `recRawBuf` (bez `malloc`), a przy odbiorze buforuje strumien 16 kHz mono w buforze pierscieniowym `32 KB` z pre-buforem `16 KB` (~512 ms) przed wybudzeniem DAC-a. Domyslna glosnosc: `65%`.
 - **Zegar NTP i tryb nocny:** po polaczeniu Wi-Fi `configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", ...)` synchronizuje czas; na zoltym pasku HUD w `ST_IDLE` wyswietla `HH:MM` (lub odliczanie minutnika `MM:SS` gdy aktywny), a w godzinach `23:00-05:59` przyciemnia OLED do kontrastu `15`.
 
 ### Zdalne sterowanie (Panel WWW, PowerShell / HTTP API, Serial CLI)
-- **Panel WWW (`http://<IP_ESP32>/` lub `http://ultron.local`):** zawiera testowe zapytania tekstowe, szybkie przyciski zmiany tozsamosci (`ULTRON`, `JARVIS`, `SERIO`), Echo, Mute, Restart oraz pelna konfiguracje NVS (tryb AI, osobowosc `persona`, tryb dyskusji `conv_mode`, klucze/URL serwera, glosnosc `0-100%`, gain mikrofonu `1-4x`, **Wi-Fi SSID / haslo** i opcjonalny restart po zapisie).
+- **Panel WWW (`http://<IP_ESP32>/` lub `http://ultron.local`):** zawiera testowe zapytania tekstowe, szybkie przyciski zmiany tozsamosci (`ULTRON`, `JARVIS`, `SERIO`), Echo, Mute, Restart oraz pelna konfiguracje NVS (tryb AI, osobowosc `persona`, tryb dyskusji `conv_mode`, klucze/URL serwera, glosnosc `0-100%`, gain mikrofonu `1-4x`, **Wi-Fi 1 i Wi-Fi 2 SSID / hasla** i opcjonalny restart po zapisie).
 - **HTTP JSON API (dla PowerShell / skryptow):**
-  - `GET /status` — zwraca JSON ze stanem, trybem, `persona`, `conv_mode`, glosnoscia, `ssid`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
-  - `POST /api/config` — przyjmuje parametry formularza (`volume`, `mic_gain`, `mode`, `persona`, `conv_mode`, `wifi_ssid`, `wifi_pass`, `reboot=1`) i zwraca JSON `{"ok":true,...}`:
+  - `GET /status` — zwraca JSON ze stanem, trybem, `persona`, `conv_mode`, glosnoscia, `ssid`, `ssid2`, `channel`, `last_wifi_reason`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
+  - `POST /api/config` — przyjmuje parametry formularza (`volume`, `mic_gain`, `mode`, `persona`, `conv_mode`, `wifi_ssid`, `wifi_pass`, `wifi_ssid2`, `wifi_pass2`, `reboot=1`) i zwraca JSON `{"ok":true,...}`:
     ```powershell
     Invoke-RestMethod http://<IP_ESP32>/status
     Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ volume = 75; conv_mode = 1; persona = "jarvis" }
-    Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ wifi_ssid = "NOWA_SIEC"; wifi_pass = "HASLO"; reboot = "1" }
+    Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ wifi_ssid2 = "DOMOWE_WIFI_24"; wifi_pass2 = "HASLO" }
     ```
-- **Serial CLI (`115200` baud):** `status | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | mute | unmute | reboot`.
+- **Serial CLI (`115200` baud):** `status | scan | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | wifi2 <ssid> <haslo>|clear | mute | unmute | reboot`.
 - **Przycisk `BOOT` (`GPIO 9`):** `1x` rozmowa / przewiniecie strony, `2x` `MUTE`/`UNMUTE`, `3x` `ECHO`, `4x` cykliczna zmiana tozsamosci (`ULTRON` -> `JARVIS` -> `SERIO`).
 
 ### Nagrywanie, adaptacyjny VAD i tryb dyskusji (`v0.2-ULTRON`)
@@ -127,6 +127,7 @@
 ---
 
 ## 7. Changelog
+- **`v0.2.3` (`2026-12-09`):** odblokowanie kanalow Wi-Fi **1-13 (`PL`)**, automatyczny reconnect w tle co `12 s`, eskalacja mocy TX (`11 -> 15 dBm`), obsluga dwoch sieci Wi-Fi (`ssid`/`ssid2`), komendy `wifi2`/`scan` i diagnostyka `onWiFiEvent`.
 - **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) przez 4x klik `BOOT`, panel WWW (`/action`, `/save`), `/api/config`, Serial `persona <...>` i synchronizacja `X-Ultron-Persona` na serwerze oraz OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** wdrozenie HTTPS (`ECDSA P-256`), migracja `http://` -> `https://` w NVS, rate-limiting `X-Token`, komenda Serial `url <adres>`, przygotowanie zanonimizowanej bazy wiedzy i licencji MIT.
 - **`v0.2.0` (`2026-12-04`):** strumieniowe audio `HTTP/1.0`, tryb ciaglej dyskusji (`convMode`), 10 s bufor 8-bit WAV + adaptacyjny VAD, 3 osobowosci, lokalne funkcje (Open-Meteo, NBP, minutnik, komendy glosowe), zegar NTP i tryb nocny OLED.
