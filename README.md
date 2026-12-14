@@ -1,9 +1,9 @@
 # ULTRON — Sarkastyczny Asystent Glosowy AI na Xmini-C3 (ESP32-C3)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
+> **Wersja:** `v0.2.4` (`v0.2.4-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-09`
+> **Ostatnia modyfikacja:** `2026-12-14`
 
 Kieszonkowy asystent glosowy w stylu **Jarvis / Ultron** dla plytki **Xmini-C3** (ESP32-C3 + OLED SSD1306 128x64 Yellow-Blue + kodek audio ES8311 + wzmacniacz NS4150).
 
@@ -103,8 +103,8 @@ Nastepnie otworz panel WWW plytki (`http://<IP_ESP32>/` lub `http://ultron.local
 ---
 
 ## 5. Komendy diagnostyczne Serial (`115200` baud) oraz HTTP API
-- **Serial CLI:** `status`, `scan`, `mic`, `echo`, `audio`, `ask <pytanie>`, `persona <ultron|jarvis|serio>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `wifi2 <ssid> <haslo>|clear`, `mute`, `unmute`, `reboot`
-- **HTTP API plytki:** `GET /status` (`ssid`, `ssid2`, `channel`, `last_wifi_reason`, ...), `POST /api/config` (`persona`, `mode`, `volume`, `conv_mode`, `wifi_ssid`, `wifi_ssid2`, ...), OTA `/update`
+- **Serial CLI:** `status`, `scan`, `wifilog`, `wifilog clear`, `mic`, `echo`, `audio`, `ask <pytanie>`, `persona <ultron|jarvis|serio>`, `vol <0-100>`, `url <adres>`, `wifi <ssid> <haslo>`, `wifi2 <ssid> <haslo>|clear`, `mute`, `unmute`, `reboot`
+- **HTTP API plytki:** `GET /status` (`ssid`, `ssid2`, `channel`, `last_wifi_reason`, `wifi_diag`, ...), `POST /api/config` (`persona`, `mode`, `volume`, `conv_mode`, `wifi_ssid`, `wifi_ssid2`, ...), OTA `/update`
 
 
 ---
@@ -116,6 +116,7 @@ Projekt udostepniany jest jako open-source na licencji **MIT License** ([LICENSE
 ---
 
 ## 7. Changelog
+- **`v0.2.4` (`2026-12-14`):** wymuszenie czystego WPA2 na sieciach mieszanych `WPA2/WPA3` (`pmf_cfg.capable=false`, `disable_wpa3_compatible_mode=1` z fallbackiem `WPA3-H2E`), bezpieczna drabinka mocy TX (`8.5 -> 11 -> 7 -> 13 dBm`, reconnect `18 s`) oraz zapis diagnostyki Wi-Fi (`wifi_diag`, `wifilog`, `SYS_INFO`, `/status`) do NVS.
 - **`v0.2.3` (`2026-12-09`):** odblokowanie kanalow Wi-Fi **1-13 (`PL`)**, automatyczny reconnect w tle co `12 s`, eskalacja mocy TX (`11 dBm -> 15 dBm`), obsluga dwoch sieci Wi-Fi (`wifi_ssid` / `wifi_ssid2`, `secrets.h`, `Ultron-Setup`, `wifi2`, `scan`) oraz diagnostyka `onWiFiEvent` (`channel`, `last_wifi_reason`).
 - **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) z poziomu 4x klik `BOOT`, szybkich przyciskow i formularza w panelu WWW, `/api/config`, Serial `persona <...>` oraz synchronizacja naglowka `X-Ultron-Persona` na serwerze i OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** obsluga HTTPS (`ECDSA P-256`) dla `ultron-server`, automatyczna migracja URL `http://` -> `https://` w NVS, rate-limiting `X-Token` (`429` po `10` blednych probach), komenda Serial `url <adres>`, publiczne wydanie na licencji MIT.

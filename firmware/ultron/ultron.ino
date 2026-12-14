@@ -15,7 +15,7 @@
 #include "esp_wifi.h"
 #include "ultron_types.h"
 
-#define FW_VERSION "v0.2.3-ULTRON"
+#define FW_VERSION "v0.2.4-ULTRON"
 
 // ============================================================================
 // HARDWARE PROFILE: Xmini-C3 (ESP32-C3)
@@ -112,6 +112,9 @@ unsigned long lastWifiAttemptMs = 0;
 unsigned int wifiRetryCount = 0;
 int wifiNextSlot = 0;
 unsigned long lastDiscLogMs = 0;
+String lastWifiDiag = "";
+unsigned long lastDiagWriteMs = 0;
+const wifi_power_t WIFI_TX_LADDER[4] = { WIFI_POWER_8_5dBm, WIFI_POWER_11dBm, WIFI_POWER_7dBm, WIFI_POWER_13dBm };
 
 // Jednolity bufor 8-bit WAV (44 B naglowek + 10.0 s @ 8 kHz 8-bit unsigned mono = ~78 KB, bez malloc)
 static const int REC_SAMPLE_RATE = 8000;
@@ -545,8 +548,13 @@ void drawScreen() {
     u8g2.setCursor(2, 54);
     u8g2.printf("Tryb:%s Vol:%d%% Gain:%dx", opMode.c_str(), currentVolumePercent, micGain);
     u8g2.setCursor(2, 63);
-    String curSsid = (WiFi.status() == WL_CONNECTED) ? WiFi.SSID() : String("OFFLINE");
-    u8g2.printf("SSID:%s", curSsid.substring(0, 19).c_str());
+    if (WiFi.status() == WL_CONNECTED) {
+      u8g2.printf("SSID:%s", WiFi.SSID().substring(0, 19).c_str());
+    } else if (lastWifiDiag.length() > 0) {
+      u8g2.print(lastWifiDiag.substring(0, 24));
+    } else {
+      u8g2.print("SSID:OFFLINE");
+    }
   }
   else if (currentState == ST_ERROR) {
     u8g2.setFont(u8g2_font_6x10_tf);
@@ -1574,7 +1582,9 @@ void handleRoot() {
           " | <b>Wi-Fi:</b> " + String(WiFi.status() == WL_CONNECTED ? htmlEscape(WiFi.SSID()) + " (CH " + String(WiFi.channel()) + ")" : "OFFLINE") +
           " | <b>ES8311:</b> " + String(es8311_ok ? "OK" : "BLAD") +
           " | <b>MUTE:</b> " + String(isMuted ? "TAK" : "NIE") +
-          " | <b>Heap:</b> " + String(ESP.getFreeHeap() / 1024) + " KB</div>";
+          " | <b>Heap:</b> " + String(ESP.getFreeHeap() / 1024) + " KB" +
+          (lastWifiDiag.length() > 0 ? "<br><span style='font-size:12px;color:#8fb3d9'><b>Ostatni log Wi-Fi:</b> " + htmlEscape(lastWifiDiag) + "</span>" : "") +
+          "</div>";
 
   html += "<div class='card'><b>Zapytaj Ultrona (test tekstowy):</b>";
   html += "<form method='POST' action='/ask_web'><input name='q' placeholder='Napisz cos do Ultrona...' required>";
@@ -1720,6 +1730,7 @@ void handleApiConfig() {
   doc["ssid2"] = prefs.getString("ssid2", DEFAULT_WIFI_SSID2);
   doc["channel"] = WiFi.status() == WL_CONNECTED ? WiFi.channel() : 0;
   doc["last_wifi_reason"] = (int)lastWifiReason;
+  doc["wifi_diag"] = lastWifiDiag;
   doc["ip"] = WiFi.localIP().toString();
   doc["rebooting"] = shouldReboot;
   String out;
@@ -1780,6 +1791,7 @@ void handleStatusJson() {
   doc["ssid2"] = prefs.getString("ssid2", DEFAULT_WIFI_SSID2);
   doc["channel"] = WiFi.status() == WL_CONNECTED ? WiFi.channel() : 0;
   doc["last_wifi_reason"] = (int)lastWifiReason;
+  doc["wifi_diag"] = lastWifiDiag;
   doc["ip"] = WiFi.localIP().toString();
   doc["heap"] = ESP.getFreeHeap();
   doc["last_reply"] = lastReply;
@@ -1890,6 +1902,16 @@ void runConfigPortal() {
   }
 }
 
+const char* txPowerLabel(wifi_power_t p) {
+  switch (p) {
+    case WIFI_POWER_7dBm:   return "7dBm";
+    case WIFI_POWER_8_5dBm: return "8.5dBm";
+    case WIFI_POWER_11dBm:  return "11dBm";
+    case WIFI_POWER_13dBm:  return "13dBm";
+    default:                return "TX";
+  }
+}
+
 void configureWifiRadio(wifi_power_t txPwr) {
   WiFi.persistent(false);
   WiFi.mode(WIFI_STA);
@@ -1899,6 +1921,31 @@ void configureWifiRadio(wifi_power_t txPwr) {
   WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
   WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
   WiFi.setTxPower(txPwr);
+}
+
+void startWifiConnect(const String& ssid, const String& pass, wifi_power_t txPwr, bool forceWpa2) {
+  configureWifiRadio(txPwr);
+  WiFi.disconnect(false);
+  delay(60);
+  WiFi.begin(ssid.c_str(), pass.c_str(), 0, NULL, false);
+  wifi_config_t cfg;
+  memset(&cfg, 0, sizeof(cfg));
+  if (esp_wifi_get_config(WIFI_IF_STA, &cfg) == ESP_OK) {
+    cfg.sta.failure_retry_cnt = 3;
+    cfg.sta.threshold.authmode = (pass.length() > 0) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    if (forceWpa2) {
+      cfg.sta.pmf_cfg.capable = false;
+      cfg.sta.pmf_cfg.required = false;
+      cfg.sta.disable_wpa3_compatible_mode = 1;
+    } else {
+      cfg.sta.pmf_cfg.capable = true;
+      cfg.sta.pmf_cfg.required = false;
+      cfg.sta.disable_wpa3_compatible_mode = 0;
+      cfg.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    }
+    esp_wifi_set_config(WIFI_IF_STA, &cfg);
+  }
+  esp_wifi_connect();
 }
 
 void loadWifiCreds(String& s1, String& p1, String& s2, String& p2) {
@@ -1937,7 +1984,7 @@ void onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
 
 void printWifiScan() {
   if (WiFi.status() != WL_CONNECTED) {
-    configureWifiRadio(WIFI_POWER_11dBm);
+    configureWifiRadio(WIFI_POWER_8_5dBm);
     WiFi.disconnect(false);
     delay(100);
   } else {
@@ -1952,6 +1999,42 @@ void printWifiScan() {
   WiFi.scanDelete();
 }
 
+void recordWifiDiag(const String& targetSsid, bool doScan) {
+  String diag = "S=" + targetSsid;
+  if (doScan) {
+    if (WiFi.status() != WL_CONNECTED) {
+      configureWifiRadio(WIFI_POWER_8_5dBm);
+      WiFi.disconnect(false);
+      delay(60);
+    } else {
+      esp_wifi_set_country_code("PL", false);
+    }
+    int n = WiFi.scanNetworks();
+    int bestRssi = -999, bestCh = 0, bestEnc = -1;
+    for (int i = 0; i < n; i++) {
+      if (WiFi.SSID(i) == targetSsid && WiFi.RSSI(i) > bestRssi) {
+        bestRssi = WiFi.RSSI(i);
+        bestCh = WiFi.channel(i);
+        bestEnc = (int)WiFi.encryptionType(i);
+      }
+    }
+    WiFi.scanDelete();
+    if (bestCh > 0) {
+      diag += " CH=" + String(bestCh) + " RSSI=" + String(bestRssi) + " E=" + String(bestEnc);
+    } else {
+      diag += " NOT_FOUND(n=" + String(n) + ")";
+    }
+  }
+  diag += " Rsn=" + String((unsigned)lastWifiReason);
+  unsigned long now = millis();
+  if (diag != lastWifiDiag || lastDiagWriteMs == 0 || (now - lastDiagWriteMs >= 60000UL)) {
+    lastWifiDiag = diag;
+    lastDiagWriteMs = now;
+    prefs.putString("wifi_diag", lastWifiDiag);
+    Serial.printf("[WIFILOG] Zapisano: %s\n", lastWifiDiag.c_str());
+  }
+}
+
 void ensureNetworkServices() {
   if (WiFi.status() != WL_CONNECTED) return;
   if (!ntpConfigured) {
@@ -1963,15 +2046,12 @@ void ensureNetworkServices() {
   }
 }
 
-bool tryConnectBlocking(const String& targetSsid, const String& targetPass, wifi_power_t txPwr, unsigned long timeoutMs) {
+bool tryConnectBlocking(const String& targetSsid, const String& targetPass, wifi_power_t txPwr, bool forceWpa2, unsigned long timeoutMs) {
   if (targetSsid.length() == 0) return false;
-  showStatusText("LACZENIE WI-FI", targetSsid.c_str(), "CZEKAJ...");
-  configureWifiRadio(txPwr);
-  WiFi.disconnect(false);
-  delay(80);
-  const char* pwrLbl = (txPwr == WIFI_POWER_15dBm) ? "15dBm" : "11dBm";
-  Serial.printf("[WIFI] Laczenie z '%s' (TX=%s, PL 1-13)...\n", targetSsid.c_str(), pwrLbl);
-  WiFi.begin(targetSsid.c_str(), targetPass.c_str());
+  showStatusText("LACZENIE WI-FI", targetSsid.c_str(), forceWpa2 ? "WPA2..." : "WPA3...");
+  Serial.printf("[WIFI] Laczenie z '%s' (TX=%s, %s, PL 1-13)...\n",
+    targetSsid.c_str(), txPowerLabel(txPwr), forceWpa2 ? "WPA2" : "WPA3-H2E");
+  startWifiConnect(targetSsid, targetPass, txPwr, forceWpa2);
   unsigned long t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < timeoutMs) {
     delay(200);
@@ -1995,7 +2075,7 @@ void maintainWifiInLoop() {
   }
   if (otaInProgress) return;
   if (currentState != ST_IDLE && currentState != ST_SYS_INFO && currentState != ST_ERROR) return;
-  if (now - lastWifiAttemptMs < 12000UL) return;
+  if (now - lastWifiAttemptMs < 18000UL) return;
 
   lastWifiAttemptMs = now;
   String s1, p1, s2, p2;
@@ -2015,16 +2095,16 @@ void maintainWifiInLoop() {
     targetPass = p2;
   }
 
-  wifi_power_t pwr = (wifiRetryCount == 0) ? WIFI_POWER_11dBm : WIFI_POWER_15dBm;
-  const char* pwrLbl = (pwr == WIFI_POWER_15dBm) ? "15dBm" : "11dBm";
+  bool forceWpa2 = ((wifiRetryCount % 2) == 0);
+  wifi_power_t pwr = WIFI_TX_LADDER[wifiRetryCount % 4];
+  if (wifiRetryCount == 2 || (wifiRetryCount > 2 && (wifiRetryCount % 5) == 0)) {
+    recordWifiDiag(target, true);
+  }
   wifiRetryCount++;
 
-  WiFi.disconnect(false);
-  esp_wifi_set_country_code("PL", false);
-  WiFi.setTxPower(pwr);
-  WiFi.begin(target.c_str(), targetPass.c_str());
-  Serial.printf("[WIFI-BG] Proba #%u -> '%s' (TX=%s, ost.reason=%u)\n",
-    wifiRetryCount, target.c_str(), pwrLbl, (unsigned)lastWifiReason);
+  startWifiConnect(target, targetPass, pwr, forceWpa2);
+  Serial.printf("[WIFI-BG] Proba #%u -> '%s' (TX=%s, %s, ost.reason=%u)\n",
+    wifiRetryCount, target.c_str(), txPowerLabel(pwr), forceWpa2 ? "WPA2" : "WPA3-H2E", (unsigned)lastWifiReason);
 }
 
 // ============================================================================
@@ -2039,7 +2119,7 @@ void handleSerialCommands() {
 
   if (cmd == "status") {
     String cfgSsid2 = prefs.getString("ssid2", DEFAULT_WIFI_SSID2);
-    Serial.printf("[STATUS] FW=%s, Mode=%s, Persona=%s, WiFi=%s, SSID=%s, CH=%d, LastRsn=%u, SSID2=%s, IP=%s, RSSI=%d, ES8311=%s, Muted=%d, Vol=%d, Conv=%d, Heap=%u\n",
+    Serial.printf("[STATUS] FW=%s, Mode=%s, Persona=%s, WiFi=%s, SSID=%s, CH=%d, LastRsn=%u, SSID2=%s, IP=%s, RSSI=%d, ES8311=%s, Muted=%d, Vol=%d, Conv=%d, Heap=%u",
       FW_VERSION, opMode.c_str(), activePersona.c_str(),
       WiFi.status() == WL_CONNECTED ? "OK" : "OFF",
       WiFi.status() == WL_CONNECTED ? WiFi.SSID().c_str() : "-",
@@ -2048,6 +2128,8 @@ void handleSerialCommands() {
       cfgSsid2.length() > 0 ? cfgSsid2.c_str() : "-",
       WiFi.localIP().toString().c_str(), WiFi.RSSI(),
       es8311_ok ? "OK" : "ERR", isMuted ? 1 : 0, currentVolumePercent, convMode ? 1 : 0, (unsigned)ESP.getFreeHeap());
+    if (lastWifiDiag.length() > 0) Serial.printf(", Diag=%s", lastWifiDiag.c_str());
+    Serial.println();
   } else if (cmd == "mute") {
     isMuted = true;
     prefs.putBool("muted", true);
@@ -2101,6 +2183,12 @@ void handleSerialCommands() {
     }
   } else if (cmd == "scan") {
     printWifiScan();
+  } else if (cmd == "wifilog") {
+    Serial.printf("[WIFILOG] %s\n", lastWifiDiag.length() > 0 ? lastWifiDiag.c_str() : "(brak)");
+  } else if (cmd == "wifilog clear") {
+    lastWifiDiag = "";
+    prefs.remove("wifi_diag");
+    Serial.println("[WIFILOG] Wyczyszczono.");
   } else if (cmd.startsWith("wifi2 ")) {
     String rest = cmd.substring(6);
     rest.trim();
@@ -2140,7 +2228,7 @@ void handleSerialCommands() {
   } else if (cmd == "reboot") {
     ESP.restart();
   } else {
-    Serial.println("[CLI] Komendy: status | scan | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | wifi2 <ssid> <haslo> | mute | unmute | reboot");
+    Serial.println("[CLI] Komendy: status | scan | wifilog | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | wifi2 <ssid> <haslo> | mute | unmute | reboot");
   }
 }
 
@@ -2247,6 +2335,7 @@ void setup() {
   savedP.toLowerCase();
   if (isValidPersona(savedP)) activePersona = savedP;
   micGain = constrain(prefs.getInt("mic_gain", 2), 1, 4);
+  lastWifiDiag = prefs.getString("wifi_diag", "");
   setVolumePercent(prefs.getInt("volume", 65), false);
 
   initOLED();
@@ -2276,8 +2365,10 @@ void setup() {
 
   if (s1.length() > 0 || s2.length() > 0) {
     bool connected = false;
+    String bgS = (s1.length() > 0) ? s1 : s2;
+    String bgP = (s1.length() > 0) ? p1 : p2;
     if (s1.length() > 0 && s2.length() > 0 && s1 != s2) {
-      configureWifiRadio(WIFI_POWER_11dBm);
+      configureWifiRadio(WIFI_POWER_8_5dBm);
       WiFi.disconnect(false);
       delay(80);
       int n = WiFi.scanNetworks();
@@ -2293,22 +2384,30 @@ void setup() {
       String firstP = s2First ? p2 : p1;
       String secondS = s2First ? s1 : s2;
       String secondP = s2First ? p1 : p2;
-      connected = tryConnectBlocking(firstS, firstP, WIFI_POWER_11dBm, 10000UL);
+      bgS = firstS;
+      bgP = firstP;
+      connected = tryConnectBlocking(firstS, firstP, WIFI_POWER_8_5dBm, true, 9000UL);
       if (!connected) {
-        connected = tryConnectBlocking(secondS, secondP, WIFI_POWER_15dBm, 10000UL);
+        connected = tryConnectBlocking(secondS, secondP, WIFI_POWER_11dBm, true, 9000UL);
+      }
+      if (!connected) {
+        connected = tryConnectBlocking(firstS, firstP, WIFI_POWER_11dBm, false, 9000UL);
       }
     } else {
       String onlyS = (s1.length() > 0) ? s1 : s2;
       String onlyP = (s1.length() > 0) ? p1 : p2;
-      connected = tryConnectBlocking(onlyS, onlyP, WIFI_POWER_11dBm, 10000UL);
+      bgS = onlyS;
+      bgP = onlyP;
+      connected = tryConnectBlocking(onlyS, onlyP, WIFI_POWER_8_5dBm, true, 9000UL);
+      if (!connected) {
+        connected = tryConnectBlocking(onlyS, onlyP, WIFI_POWER_11dBm, false, 9000UL);
+      }
     }
 
     if (!connected) {
       printWifiScan();
-      String bgS = (s1.length() > 0) ? s1 : s2;
-      String bgP = (s1.length() > 0) ? p1 : p2;
-      configureWifiRadio(WIFI_POWER_15dBm);
-      WiFi.begin(bgS.c_str(), bgP.c_str());
+      recordWifiDiag(bgS, false);
+      startWifiConnect(bgS, bgP, WIFI_POWER_8_5dBm, true);
     }
   }
 

@@ -1,9 +1,15 @@
 # Historia zmian (CHANGELOG)
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
+> **Wersja:** `v0.2.4` (`v0.2.4-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-09`
+> **Ostatnia modyfikacja:** `2026-12-14`
+
+## [v0.2.4] (`v0.2.4-ULTRON`) — 2026-12-14
+### Naprawiono i dodano
+- **Naprawa handshake WPA2/WPA3 (`reason=2 AUTH_EXPIRE` na `ENC=7`):** `startWifiConnect()` na Arduino Core 4.0.0 domyslnie wymusza czysty WPA2 (`pmf_cfg.capable=false`, `disable_wpa3_compatible_mode=1`, `failure_retry_cnt=3`) z automatycznym fallbackiem do trybu WPA3-H2E (`WPA3_SAE_PWE_BOTH`) dla AP wymagajacych WPA3.
+- **Bezpieczna drabinka mocy TX dla ESP32-C3 (`WIFI_TX_LADDER`):** `8.5 -> 11 -> 7 -> 13 dBm` (zamiast `15 dBm`), interwal reconnect w tle `18 s`.
+- **Czarna skrzynka Wi-Fi w NVS (`wifi_diag`):** zapis skanu i przyczyny rozlaczenia w NVS z ograniczona czestotliwoscia, dostepny na ekranie `SYS_INFO`, w panelu WWW, `GET /status` (`wifi_diag`) oraz przez Serial `wifilog` / `wifilog clear`.
 
 ## [v0.2.3] (`v0.2.3-ULTRON`) — 2026-12-09
 ### Dodano i zmieniono

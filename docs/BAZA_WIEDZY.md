@@ -1,9 +1,9 @@
 # Baza wiedzy projektu ULTRON
 
 > **Projekt:** Ultron Assist (`Ultron_Assist`)  
-> **Wersja:** `v0.2.3` (`v0.2.3-ULTRON`)  
+> **Wersja:** `v0.2.4` (`v0.2.4-ULTRON`)  
 > **Autor:** `zalewskig` (`zalewskig@tlen.pl`)  
-> **Ostatnia modyfikacja:** `2026-12-09`
+> **Ostatnia modyfikacja:** `2026-12-14`
 
 **Platforma docelowa:** Xmini-C3 (ESP32-C3)
 
@@ -30,21 +30,21 @@
 
 ### Wi-Fi i stabilnosc audio (ESP32-C3)
 - **Obsluga 2 sieci Wi-Fi (`secrets.h` + NVS):** firmware obsluguje dwa zestawy danych Wi-Fi (`ssid`/`pass` oraz `ssid2`/`pass2`, np. siec domowa 2.4 GHz + hotspot telefonu). Przy starcie wybiera silniejsza widoczna siec, a przytrzymanie `BOOT` > 5 s czysci obie sieci i wymusza portal `Ultron-Setup` (`192.168.4.1`).
-- **Kanaly 1-13 (`PL`), auto-reconnect i eskalacja TX:** `configureWifiRadio()` ustawia `esp_wifi_set_country_code("PL", false)` (odblokowuje kanaly 12-13), `WIFI_ALL_CHANNEL_SCAN`, `WiFi.setSleep(false)` oraz moc `11 dBm` (przy kolejnej probie w `maintainWifiInLoop()` eskaluje do `15 dBm`). W razie braku polaczenia `loop()` ponawia proby co `12 s`, naprzemiennie probujac obu zapisanych sieci, a `onWiFiEvent()` rejestruje kanal oraz kod `reason`.
+- **Kanaly 1-13 (`PL`), czysty WPA2, auto-reconnect i czarna skrzynka NVS (`v0.2.4`):** `startWifiConnect()` wymusza czyste WPA2 na sieciach mieszanych `WPA2/WPA3` (`pmf_cfg.capable=false`, `disable_wpa3_compatible_mode=1`, `failure_retry_cnt=3` — eliminuje `reason=2 AUTH_EXPIRE`), z fallbackiem do `WPA3-H2E` (`WPA3_SAE_PWE_BOTH`). `configureWifiRadio()` odblokowuje kanaly 1-13 (`esp_wifi_set_country_code("PL", false)`), wlacza `WIFI_ALL_CHANNEL_SCAN` oraz bezpieczna dla zasilania ESP32-C3 drabinke mocy TX (`8.5 -> 11 -> 7 -> 13 dBm`). W razie braku polaczenia `maintainWifiInLoop()` ponawia proby co `18 s` i zapisuje diagnostyke `wifi_diag` w NVS (widoczna na `SYS_INFO`, w `/status`, panelu WWW i przez `wifilog`).
 - **Plynne strumieniowanie PCM (32 KB bufor kolowy + HTTP/1.0):** `callServerAsk()` uzywa `http.useHTTP10(true)` dla odbioru surowego strumienia PCM z `StreamingResponse` bez chunked-encoding, odswieza ekran OLED tylko raz przed startem mowy (bez blokowania I2C i `server.handleClient()` w trakcie I2S), wysyla nagranie 8-bit WAV z jednolitego bufora `recRawBuf` (bez `malloc`), a przy odbiorze buforuje strumien 16 kHz mono w buforze pierscieniowym `32 KB` z pre-buforem `16 KB` (~512 ms) przed wybudzeniem DAC-a. Domyslna glosnosc: `65%`.
 - **Zegar NTP i tryb nocny:** po polaczeniu Wi-Fi `configTzTime("CET-1CEST,M3.5.0,M10.5.0/3", ...)` synchronizuje czas; na zoltym pasku HUD w `ST_IDLE` wyswietla `HH:MM` (lub odliczanie minutnika `MM:SS` gdy aktywny), a w godzinach `23:00-05:59` przyciemnia OLED do kontrastu `15`.
 
 ### Zdalne sterowanie (Panel WWW, PowerShell / HTTP API, Serial CLI)
 - **Panel WWW (`http://<IP_ESP32>/` lub `http://ultron.local`):** zawiera testowe zapytania tekstowe, szybkie przyciski zmiany tozsamosci (`ULTRON`, `JARVIS`, `SERIO`), Echo, Mute, Restart oraz pelna konfiguracje NVS (tryb AI, osobowosc `persona`, tryb dyskusji `conv_mode`, klucze/URL serwera, glosnosc `0-100%`, gain mikrofonu `1-4x`, **Wi-Fi 1 i Wi-Fi 2 SSID / hasla** i opcjonalny restart po zapisie).
 - **HTTP JSON API (dla PowerShell / skryptow):**
-  - `GET /status` — zwraca JSON ze stanem, trybem, `persona`, `conv_mode`, glosnoscia, `ssid`, `ssid2`, `channel`, `last_wifi_reason`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
+  - `GET /status` — zwraca JSON ze stanem, trybem, `persona`, `conv_mode`, glosnoscia, `ssid`, `ssid2`, `channel`, `last_wifi_reason`, `wifi_diag`, `ip`, `rssi`, `es8311`, `heap`, `last_reply`.
   - `POST /api/config` — przyjmuje parametry formularza (`volume`, `mic_gain`, `mode`, `persona`, `conv_mode`, `wifi_ssid`, `wifi_pass`, `wifi_ssid2`, `wifi_pass2`, `reboot=1`) i zwraca JSON `{"ok":true,...}`:
     ```powershell
     Invoke-RestMethod http://<IP_ESP32>/status
     Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ volume = 75; conv_mode = 1; persona = "jarvis" }
     Invoke-RestMethod -Method Post -Uri http://<IP_ESP32>/api/config -Body @{ wifi_ssid2 = "DOMOWE_WIFI_24"; wifi_pass2 = "HASLO" }
     ```
-- **Serial CLI (`115200` baud):** `status | scan | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | wifi2 <ssid> <haslo>|clear | mute | unmute | reboot`.
+- **Serial CLI (`115200` baud):** `status | scan | wifilog | wifilog clear | mic | echo | audio | ask <tekst> | persona <ultron|jarvis|serio> | vol <0-100> | url <adres> | wifi <ssid> <haslo> | wifi2 <ssid> <haslo>|clear | mute | unmute | reboot`.
 - **Przycisk `BOOT` (`GPIO 9`):** `1x` rozmowa / przewiniecie strony, `2x` `MUTE`/`UNMUTE`, `3x` `ECHO`, `4x` cykliczna zmiana tozsamosci (`ULTRON` -> `JARVIS` -> `SERIO`).
 
 ### Nagrywanie, adaptacyjny VAD i tryb dyskusji (`v0.2-ULTRON`)
@@ -127,6 +127,7 @@
 ---
 
 ## 7. Changelog
+- **`v0.2.4` (`2026-12-14`):** wymuszenie czystego WPA2 na AP `WPA2/WPA3` (`pmf_cfg.capable=false`, `disable_wpa3_compatible_mode=1` + fallback `WPA3-H2E`), bezpieczna drabinka TX (`8.5 -> 11 -> 7 -> 13 dBm`, reconnect `18 s`) oraz zapis diagnostyki `wifi_diag` do NVS (`wifilog`, `SYS_INFO`, `/status`).
 - **`v0.2.3` (`2026-12-09`):** odblokowanie kanalow Wi-Fi **1-13 (`PL`)**, automatyczny reconnect w tle co `12 s`, eskalacja mocy TX (`11 -> 15 dBm`), obsluga dwoch sieci Wi-Fi (`ssid`/`ssid2`), komendy `wifi2`/`scan` i diagnostyka `onWiFiEvent`.
 - **`v0.2.2` (`2026-12-07`):** przelaczanie tozsamosci (`ULTRON` / `JARVIS` / `SERIO`) przez 4x klik `BOOT`, panel WWW (`/action`, `/save`), `/api/config`, Serial `persona <...>` i synchronizacja `X-Ultron-Persona` na serwerze oraz OLED HUD.
 - **`v0.2.1` (`2026-12-04`):** wdrozenie HTTPS (`ECDSA P-256`), migracja `http://` -> `https://` w NVS, rate-limiting `X-Token`, komenda Serial `url <adres>`, przygotowanie zanonimizowanej bazy wiedzy i licencji MIT.
